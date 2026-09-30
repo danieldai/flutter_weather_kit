@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 
 import 'models/enums.dart';
 import 'models/weather_data.dart';
@@ -70,18 +71,31 @@ class WeatherKit {
   DateTime? _tokenExpiry;
 
   WeatherKit({required this.config, Dio? dio})
-      : _dio = dio ?? Dio(BaseOptions(
-          baseUrl: config.baseUrl,
-          headers: {
-            'Accept': 'application/json',
-          },
-        ));
+      : _dio = dio ??
+            Dio(BaseOptions(
+              baseUrl: config.baseUrl,
+              headers: {
+                'Accept': 'application/json',
+              },
+            ));
 
   /// Get a valid JWT token, caching it until near expiry.
   Future<String> _getToken() async {
     final tokenProvider = config.tokenProvider;
     if (tokenProvider != null) {
-      return tokenProvider();
+      try {
+        final token = await tokenProvider();
+        if (kDebugMode) debugPrint('[WeatherKit] tokenProvider succeeded');
+        return token;
+      } catch (error) {
+        if (kDebugMode) {
+          debugPrint(
+            '[WeatherKit] tokenProvider failed '
+            'errorType=${error.runtimeType}',
+          );
+        }
+        rethrow;
+      }
     }
     if (_cachedToken != null &&
         _tokenExpiry != null &&
@@ -124,34 +138,95 @@ class WeatherKit {
     String? language,
   }) async {
     final token = await _getToken();
+    final requestLanguage = language ?? config.language;
+    final requestTimezone = timezone ?? config.timezone;
 
     final dataSetStr = dataSets.map((d) => d.value).join(',');
 
     final queryParams = <String, String>{
       'dataSets': dataSetStr,
-      if (timezone != null) 'timezone': timezone,
-      if (language != null) 'language': language,
+      'timezone': requestTimezone,
       if (countryCode != null) 'countryCode': countryCode,
     };
 
-    final response = await _dio.get(
-      '/weather/$latitude/$longitude',
-      queryParameters: queryParams,
-      options: Options(
-        headers: {
-          'Authorization': 'Bearer $token',
-        },
-      ),
-    );
+    late final Response<dynamic> response;
+    try {
+      response = await _dio.get<dynamic>(
+        '/weather/$requestLanguage/$latitude/$longitude',
+        queryParameters: queryParams,
+        options: Options(
+          headers: {
+            'Authorization': 'Bearer $token',
+          },
+        ),
+      );
+    } on DioException catch (error) {
+      _debugWeatherKitFailure(error);
+      rethrow;
+    }
+
+    _debugWeatherKitResponse(response);
 
     if (response.statusCode == 200) {
-      return WeatherData.fromMap(response.data as Map<String, dynamic>);
+      final data = response.data;
+      if (data is! Map<String, dynamic>) {
+        final contentType = response.headers.value('content-type') ?? 'none';
+        throw FormatException(
+          'WeatherKit expected JSON object; '
+          'status=${response.statusCode}, contentType=$contentType, '
+          'payloadType=${data.runtimeType}',
+        );
+      }
+      return WeatherData.fromMap(data);
     }
 
     throw DioException(
       requestOptions: response.requestOptions,
       response: response,
       error: 'Failed to fetch weather data: ${response.statusCode}',
+    );
+  }
+
+  void _debugWeatherKitResponse(Response<dynamic> response) {
+    if (!kDebugMode) return;
+    final contentType = response.headers.value('content-type') ?? 'none';
+    final server = response.headers.value('server') ?? 'none';
+    final via = response.headers.value('via') ?? 'none';
+    final payload = response.data;
+    final htmlTitle = contentType.toLowerCase().contains('text/html')
+        ? _safeHtmlTitle(payload)
+        : 'n/a';
+    debugPrint(
+      '[WeatherKit] Apple weather response '
+      'status=${response.statusCode ?? 'none'} '
+      'host=${response.requestOptions.uri.host} '
+      'contentType=$contentType '
+      'payloadType=${payload.runtimeType} '
+      'server=$server via=$via htmlTitle=$htmlTitle',
+    );
+  }
+
+  String _safeHtmlTitle(dynamic payload) {
+    if (payload is! String) return 'none';
+    final title = RegExp(
+      r'<title[^>]*>(.*?)</title>',
+      caseSensitive: false,
+      dotAll: true,
+    ).firstMatch(payload)?.group(1);
+    if (title == null) return 'missing';
+    final normalized = title.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return normalized.length <= 80 ? normalized : normalized.substring(0, 80);
+  }
+
+  void _debugWeatherKitFailure(DioException error) {
+    if (!kDebugMode) return;
+    final response = error.response;
+    final status = response?.statusCode?.toString() ?? 'no-response';
+    final contentType = response?.headers.value('content-type') ?? 'none';
+    final payloadType = response?.data.runtimeType.toString() ?? 'none';
+    debugPrint(
+      '[WeatherKit] Apple weather request failed '
+      'status=$status contentType=$contentType payloadType=$payloadType',
     );
   }
 
@@ -181,9 +256,7 @@ class WeatherKit {
 
     if (response.statusCode == 200) {
       final available = List<String>.from(response.data['available'] as List);
-      return available
-          .map((name) => DataSet.values.byName(name))
-          .toList();
+      return available.map((name) => DataSet.values.byName(name)).toList();
     }
 
     throw DioException(

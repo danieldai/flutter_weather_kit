@@ -16,7 +16,7 @@ class HourlyForecastData {
   /// (Required) A Boolean value indicating whether there is daylight.
   final bool? daylight;
 
-  /// (Required) The ending date and time of the hour.
+  /// The end of this one-hour forecast interval, derived from [forecastStart].
   final DateTime forecastEnd;
 
   /// (Required) The starting date and time of the hour.
@@ -87,15 +87,16 @@ class HourlyForecastData {
   });
 
   factory HourlyForecastData.fromMap(Map<String, dynamic> map) {
+    final forecastStart =
+        DateTime.parse(map['forecastStart'] as String).toLocal();
     return HourlyForecastData(
       cloudCover: map['cloudCover']?.toDouble(),
       conditionCode: map['conditionCode'] as String,
       daylight: map['daylight'] as bool?,
-      forecastEnd: DateTime.parse(map['forecastEnd']).toLocal(),
-      forecastStart: DateTime.parse(map['forecastStart']).toLocal(),
+      forecastEnd: forecastStart.add(const Duration(hours: 1)),
+      forecastStart: forecastStart,
       humidity: map['humidity']?.toDouble() ?? 0.0,
-      precipitationIntensity:
-          map['precipitationIntensity']?.toDouble() ?? 0.0,
+      precipitationIntensity: map['precipitationIntensity']?.toDouble() ?? 0.0,
       precipitationChance: map['precipitationChance']?.toDouble() ?? 0.0,
       precipitationType:
           PrecipitationType.values.byName(map['precipitationType']),
