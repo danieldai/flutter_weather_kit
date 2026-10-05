@@ -23,6 +23,10 @@ class WeatherKitConfig {
   /// When supplied, the client never signs a token from local key material.
   final Future<String> Function()? tokenProvider;
 
+  /// Recovers a supplied token rejected by Apple. Receives the failed token so
+  /// a delayed 401 cannot invalidate a newer token. Each GET retries only once.
+  final Future<String> Function(String failedToken)? tokenRecovery;
+
   /// API base URL. Defaults to Apple's production endpoint.
   final String baseUrl;
 
@@ -38,6 +42,7 @@ class WeatherKitConfig {
     required this.serviceId,
     required this.privateKeyPem,
     this.tokenProvider,
+    this.tokenRecovery,
     this.baseUrl = 'https://weatherkit.apple.com/api/v1',
     this.language = 'en_US',
     this.timezone = 'America/New_York',
@@ -85,6 +90,7 @@ class WeatherKit {
     if (tokenProvider != null) {
       try {
         final token = await tokenProvider();
+        if (token.isEmpty) throw StateError('WeatherKit token is unavailable');
         if (kDebugMode) debugPrint('[WeatherKit] tokenProvider succeeded');
         return token;
       } catch (error) {
@@ -116,6 +122,42 @@ class WeatherKit {
     return _cachedToken!;
   }
 
+  Future<Response<dynamic>> _authorizedGet(String path,
+      {Map<String, String>? queryParameters}) async {
+    if (config.tokenRecovery != null && config.tokenProvider == null) {
+      throw StateError('Token recovery requires an external token provider');
+    }
+    var token = await _getToken();
+    Future<Response<dynamic>> request() async {
+      final response = await _dio.get<dynamic>(path,
+          queryParameters: queryParameters,
+          options: Options(headers: {'Authorization': 'Bearer $token'}));
+      if (response.statusCode == 401) {
+        throw DioException(requestOptions: response.requestOptions,
+            response: response, type: DioExceptionType.badResponse);
+      }
+      return response;
+    }
+    try {
+      return await request();
+    } on DioException catch (error) {
+      final recover = config.tokenRecovery;
+      if (error.response?.statusCode != 401 || recover == null) {
+        _debugWeatherKitFailure(error);
+        rethrow;
+      }
+      token = await recover(token);
+      if (token.isEmpty) throw StateError('WeatherKit token is unavailable');
+    }
+    // Outside the recovery catch: a second 401 cannot start another refresh.
+    try {
+      return await request();
+    } on DioException catch (error) {
+      _debugWeatherKitFailure(error);
+      rethrow;
+    }
+  }
+
   /// Get weather data for the given location.
   ///
   /// [latitude] and [longitude] specify the location.
@@ -137,7 +179,6 @@ class WeatherKit {
     String? timezone,
     String? language,
   }) async {
-    final token = await _getToken();
     final requestLanguage = language ?? config.language;
     final requestTimezone = timezone ?? config.timezone;
 
@@ -149,21 +190,10 @@ class WeatherKit {
       if (countryCode != null) 'countryCode': countryCode,
     };
 
-    late final Response<dynamic> response;
-    try {
-      response = await _dio.get<dynamic>(
-        '/weather/$requestLanguage/$latitude/$longitude',
-        queryParameters: queryParams,
-        options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-          },
-        ),
-      );
-    } on DioException catch (error) {
-      _debugWeatherKitFailure(error);
-      rethrow;
-    }
+    final response = await _authorizedGet(
+      '/weather/$requestLanguage/$latitude/$longitude',
+      queryParameters: queryParams,
+    );
 
     _debugWeatherKitResponse(response);
 
@@ -238,20 +268,13 @@ class WeatherKit {
     required double longitude,
     String? countryCode,
   }) async {
-    final token = await _getToken();
-
     final queryParams = <String, String>{
       if (countryCode != null) 'countryCode': countryCode,
     };
 
-    final response = await _dio.get(
+    final response = await _authorizedGet(
       '/availability/$latitude/$longitude',
       queryParameters: queryParams,
-      options: Options(
-        headers: {
-          'Authorization': 'Bearer $token',
-        },
-      ),
     );
 
     if (response.statusCode == 200) {
@@ -270,16 +293,7 @@ class WeatherKit {
   ///
   /// Returns a URL to attribution data including the legal attribution text and logo URL.
   Future<Map<String, dynamic>> getAttribution() async {
-    final token = await _getToken();
-
-    final response = await _dio.get(
-      '/attribution',
-      options: Options(
-        headers: {
-          'Authorization': 'Bearer $token',
-        },
-      ),
-    );
+    final response = await _authorizedGet('/attribution');
 
     if (response.statusCode == 200) {
       return response.data as Map<String, dynamic>;
