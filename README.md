@@ -42,6 +42,29 @@ flutter pub get
 
 ## Usage
 
+### External developer tokens (Qinke mobile clients)
+
+Keep the Apple signing key on your server. The mobile client supplies a short-lived
+token and a recovery callback; it does not configure a local signing key.
+
+```dart
+final client = WeatherKit(config: WeatherKitConfig(
+  teamId: '', keyId: '', serviceId: '', privateKeyPem: '',
+  tokenProvider: () async => (await QinkeAppAuth.getWeatherKitToken()).token,
+  tokenRecovery: QinkeAppAuth.recoverWeatherKitTokenAfter401,
+));
+```
+
+`QinkeAppAuth` in this integration example belongs to `qinke_core`. Recovery receives
+the token used by the failed request, so the coordinator can reuse a newer token.
+Each Apple GET retries once after 401; a second 401, 403, 429 or a network/server
+failure is propagated. The coordinator owns expiry, concurrent refresh and backoff.
+No local signing fallback is used when a provider is configured. The callback is
+optional to preserve older consumers' API compatibility.
+
+The following local signing example describes the legacy API only. New Qinke
+mobile builds must use externally issued tokens.
+
 ### Basic Example
 
 ```dart
