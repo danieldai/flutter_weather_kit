@@ -19,6 +19,9 @@ enum PrecipitationType {
   /// No precipitation.
   clear,
 
+  /// An unknown type of precipitation is occurring.
+  precipitation,
+
   /// Rain.
   rain,
 

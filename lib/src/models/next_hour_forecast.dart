@@ -23,6 +23,9 @@ class NextHourForecast {
   /// A summary of the forecast.
   final NextHourForecastSummary? summary;
 
+  /// Summaries for the forecast periods in the next hour.
+  final List<NextHourForecastSummary>? summaries;
+
   const NextHourForecast({
     required this.name,
     required this.metadata,
@@ -30,9 +33,23 @@ class NextHourForecast {
     this.forecastStart,
     this.minutes,
     this.summary,
+    this.summaries,
   });
 
   factory NextHourForecast.fromMap(Map<String, dynamic> map) {
+    final minutes = map['minutes'];
+    final summary = map['summary'];
+    final summaries = _parseSummaries(summary);
+    final minuteForecasts = minutes is List
+        ? minutes.map((minute) {
+            final minuteMap = Map<String, dynamic>.from(minute as Map);
+            final start = _parseMinuteStart(minuteMap);
+            return MinuteForecast.fromMap(
+              minuteMap,
+              fallbackPrecipitationType: _precipitationTypeAt(start, summaries),
+            );
+          }).toList()
+        : null;
     return NextHourForecast(
       name: map['name'] as String,
       metadata: Metadata.fromMap(map['metadata']),
@@ -42,14 +59,54 @@ class NextHourForecast {
       forecastStart: map['forecastStart'] != null
           ? DateTime.parse(map['forecastStart']).toLocal()
           : null,
-      minutes: map['minutes'] != null
-          ? List<MinuteForecast>.from(
-              map['minutes'].map((x) => MinuteForecast.fromMap(x)))
-          : null,
-      summary: map['summary'] != null
-          ? NextHourForecastSummary.fromMap(map['summary'])
-          : null,
+      minutes: minuteForecasts,
+      summary: summaries.isEmpty ? null : summaries.first,
+      summaries: summaries.isEmpty ? null : summaries,
     );
+  }
+
+  static List<NextHourForecastSummary> _parseSummaries(Object? value) {
+    if (value is List) {
+      return value
+          .map((item) => NextHourForecastSummary.fromMap(
+                Map<String, dynamic>.from(item as Map),
+              ))
+          .toList();
+    }
+    if (value is Map) {
+      return [
+        NextHourForecastSummary.fromMap(Map<String, dynamic>.from(value)),
+      ];
+    }
+    return const [];
+  }
+
+  static DateTime _parseMinuteStart(Map<String, dynamic> map) {
+    final value = map['startTime'] ?? map['forecastStart'];
+    if (value is! String) {
+      throw const FormatException(
+        'A WeatherKit minute forecast is missing its start time.',
+      );
+    }
+    return DateTime.parse(value).toLocal();
+  }
+
+  static PrecipitationType? _precipitationTypeAt(
+    DateTime time,
+    List<NextHourForecastSummary> summaries,
+  ) {
+    for (final item in summaries) {
+      final startsBefore =
+          item.startTime == null || !time.isBefore(item.startTime!);
+      final endsAfter = item.endTime == null || time.isBefore(item.endTime!);
+      if (startsBefore && endsAfter && item.precipitationType != null) {
+        return item.precipitationType;
+      }
+    }
+    for (final item in summaries) {
+      if (item.precipitationType != null) return item.precipitationType;
+    }
+    return null;
   }
 }
 
@@ -75,15 +132,28 @@ class MinuteForecast {
     this.precipitationChance,
   });
 
-  factory MinuteForecast.fromMap(Map<String, dynamic> map) {
+  factory MinuteForecast.fromMap(
+    Map<String, dynamic> map, {
+    PrecipitationType? fallbackPrecipitationType,
+  }) {
+    final forecastStart = NextHourForecast._parseMinuteStart(map);
     return MinuteForecast(
-      forecastStart: DateTime.parse(map['forecastStart']).toLocal(),
+      forecastStart: forecastStart,
       precipitationIntensity: map['precipitationIntensity']?.toDouble(),
-      precipitationType:
-          PrecipitationType.values.byName(map['precipitationType']),
+      precipitationType: _parsePrecipitationType(map['precipitationType']) ??
+          fallbackPrecipitationType ??
+          PrecipitationType.clear,
       precipitationChance: map['precipitationChance']?.toDouble(),
     );
   }
+}
+
+PrecipitationType? _parsePrecipitationType(Object? value) {
+  if (value is! String) return null;
+  for (final type in PrecipitationType.values) {
+    if (type.name == value) return type;
+  }
+  return null;
 }
 
 /// A summary of the next hour forecast.
@@ -120,12 +190,11 @@ class NextHourForecastSummary {
       endTime: map['endTime'] != null
           ? DateTime.parse(map['endTime']).toLocal()
           : null,
-      precipitationType: map['precipitationType'] != null
-          ? PrecipitationType.values.byName(map['precipitationType'])
-          : null,
-      condition: map['condition'],
-      maxPrecipitationIntensity:
-          map['maxPrecipitationIntensity']?.toDouble(),
+      precipitationType: _parsePrecipitationType(
+        map['condition'] ?? map['precipitationType'],
+      ),
+      condition: map['condition'] as String?,
+      maxPrecipitationIntensity: map['maxPrecipitationIntensity']?.toDouble(),
     );
   }
 }
