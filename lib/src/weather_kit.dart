@@ -122,6 +122,22 @@ class WeatherKit {
     return _cachedToken!;
   }
 
+  Uri _apiUri(String endpoint) {
+    final base = Uri.parse(config.baseUrl);
+    final basePath = base.path.replaceFirst(RegExp(r'/+$'), '');
+    return base.replace(
+      path: '$basePath/$endpoint',
+      query: null,
+      fragment: null,
+    );
+  }
+
+  Uri _attributionUri(String language) => Uri.parse(config.baseUrl).replace(
+        path: '/attribution/${Uri.encodeComponent(language)}',
+        query: null,
+        fragment: null,
+      );
+
   Future<Response<dynamic>> _authorizedGet(String path,
       {Map<String, String>? queryParameters}) async {
     if (config.tokenRecovery != null && config.tokenProvider == null) {
@@ -133,11 +149,14 @@ class WeatherKit {
           queryParameters: queryParameters,
           options: Options(headers: {'Authorization': 'Bearer $token'}));
       if (response.statusCode == 401) {
-        throw DioException(requestOptions: response.requestOptions,
-            response: response, type: DioExceptionType.badResponse);
+        throw DioException(
+            requestOptions: response.requestOptions,
+            response: response,
+            type: DioExceptionType.badResponse);
       }
       return response;
     }
+
     try {
       return await request();
     } on DioException catch (error) {
@@ -179,7 +198,7 @@ class WeatherKit {
     String? timezone,
     String? language,
   }) async {
-    final requestLanguage = language ?? config.language;
+    final requestLanguage = (language ?? config.language).replaceAll('_', '-');
     final requestTimezone = timezone ?? config.timezone;
 
     final dataSetStr = dataSets.map((d) => d.value).join(',');
@@ -191,7 +210,9 @@ class WeatherKit {
     };
 
     final response = await _authorizedGet(
-      '/weather/$requestLanguage/$latitude/$longitude',
+      _apiUri(
+        'weather/${Uri.encodeComponent(requestLanguage)}/$latitude/$longitude',
+      ).toString(),
       queryParameters: queryParams,
     );
 
@@ -273,7 +294,7 @@ class WeatherKit {
     };
 
     final response = await _authorizedGet(
-      '/availability/$latitude/$longitude',
+      _apiUri('availability/$latitude/$longitude').toString(),
       queryParameters: queryParams,
     );
 
@@ -293,7 +314,8 @@ class WeatherKit {
   ///
   /// Returns a URL to attribution data including the legal attribution text and logo URL.
   Future<Map<String, dynamic>> getAttribution() async {
-    final response = await _authorizedGet('/attribution');
+    final language = config.language.replaceAll('_', '-');
+    final response = await _authorizedGet(_attributionUri(language).toString());
 
     if (response.statusCode == 200) {
       return response.data as Map<String, dynamic>;
