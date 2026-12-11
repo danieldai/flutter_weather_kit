@@ -19,6 +19,9 @@ class DailyForecastData {
   /// (Required) The maximum ultraviolet index value during the day.
   final int maxUvIndex;
 
+  /// Whether the provider supplied a valid UV index.
+  final bool maxUvIndexAvailable;
+
   /// (Required) The phase of the moon on the specified day.
   final String moonPhase;
 
@@ -89,6 +92,7 @@ class DailyForecastData {
     required this.forecastEnd,
     required this.forecastStart,
     required this.maxUvIndex,
+    this.maxUvIndexAvailable = true,
     required this.moonPhase,
     this.moonrise,
     this.moonset,
@@ -118,11 +122,18 @@ class DailyForecastData {
       conditionCode: map['conditionCode'] as String,
       forecastEnd: DateTime.parse(map['forecastEnd']).toLocal(),
       forecastStart: DateTime.parse(map['forecastStart']).toLocal(),
-      maxUvIndex: map['maxUvIndex'] as int? ?? 0,
+      maxUvIndex: map['maxUvIndex'] is int && (map['maxUvIndex'] as int) >= 0
+          ? map['maxUvIndex'] as int
+          : 0,
+      maxUvIndexAvailable:
+          map['maxUvIndex'] is int && (map['maxUvIndex'] as int) >= 0,
       moonPhase: map['moonPhase'] as String,
-      moonrise:
-          map['moonrise'] != null ? DateTime.parse(map['moonrise']).toLocal() : null,
-      moonset: map['moonset'] != null ? DateTime.parse(map['moonset']).toLocal() : null,
+      moonrise: map['moonrise'] != null
+          ? DateTime.parse(map['moonrise']).toLocal()
+          : null,
+      moonset: map['moonset'] != null
+          ? DateTime.parse(map['moonset']).toLocal()
+          : null,
       precipitationAmount: map['precipitationAmount']?.toDouble() ?? 0.0,
       precipitationChance: map['precipitationChance']?.toDouble() ?? 0.0,
       precipitationType:
@@ -131,9 +142,12 @@ class DailyForecastData {
       solarMidnight: map['solarMidnight'] != null
           ? DateTime.parse(map['solarMidnight']).toLocal()
           : null,
-      solarNoon:
-          map['solarNoon'] != null ? DateTime.parse(map['solarNoon']).toLocal() : null,
-      sunrise: map['sunrise'] != null ? DateTime.parse(map['sunrise']).toLocal() : null,
+      solarNoon: map['solarNoon'] != null
+          ? DateTime.parse(map['solarNoon']).toLocal()
+          : null,
+      sunrise: map['sunrise'] != null
+          ? DateTime.parse(map['sunrise']).toLocal()
+          : null,
       sunriseAstronomical: map['sunriseAstronomical'] != null
           ? DateTime.parse(map['sunriseAstronomical']).toLocal()
           : null,
@@ -143,7 +157,9 @@ class DailyForecastData {
       sunriseNautical: map['sunriseNautical'] != null
           ? DateTime.parse(map['sunriseNautical']).toLocal()
           : null,
-      sunset: map['sunset'] != null ? DateTime.parse(map['sunset']).toLocal() : null,
+      sunset: map['sunset'] != null
+          ? DateTime.parse(map['sunset']).toLocal()
+          : null,
       sunsetAstronomical: map['sunsetAstronomical'] != null
           ? DateTime.parse(map['sunsetAstronomical']).toLocal()
           : null,

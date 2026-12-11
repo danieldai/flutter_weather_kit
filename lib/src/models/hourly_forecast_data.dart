@@ -52,6 +52,9 @@ class HourlyForecastData {
   /// (Required) The level of ultraviolet radiation.
   final int uvIndex;
 
+  /// Whether the provider supplied a valid UV index.
+  final bool uvIndexAvailable;
+
   /// (Required) The distance at which terrain is visible, in meters.
   final double? visibility;
 
@@ -80,6 +83,7 @@ class HourlyForecastData {
     required this.temperatureApparent,
     required this.temperatureDewPoint,
     required this.uvIndex,
+    this.uvIndexAvailable = true,
     this.visibility,
     this.windDirection,
     this.windGust,
@@ -107,7 +111,10 @@ class HourlyForecastData {
       temperature: map['temperature']?.toDouble() ?? 0.0,
       temperatureApparent: map['temperatureApparent']?.toDouble() ?? 0.0,
       temperatureDewPoint: map['temperatureDewPoint']?.toDouble() ?? 0.0,
-      uvIndex: map['uvIndex'] as int? ?? 0,
+      uvIndex: map['uvIndex'] is int && (map['uvIndex'] as int) >= 0
+          ? map['uvIndex'] as int
+          : 0,
+      uvIndexAvailable: map['uvIndex'] is int && (map['uvIndex'] as int) >= 0,
       visibility: map['visibility']?.toDouble(),
       windDirection: map['windDirection'] as int?,
       windGust: map['windGust']?.toDouble(),

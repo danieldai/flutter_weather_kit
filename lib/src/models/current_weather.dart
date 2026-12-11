@@ -48,6 +48,9 @@ class CurrentWeather {
   /// (Required) The level of ultraviolet radiation.
   final int uvIndex;
 
+  /// Whether the provider supplied a valid UV index.
+  final bool uvIndexAvailable;
+
   /// (Required) The distance at which terrain is visible, in meters.
   final double visibility;
 
@@ -75,6 +78,7 @@ class CurrentWeather {
     required this.temperatureApparent,
     required this.temperatureDewPoint,
     required this.uvIndex,
+    this.uvIndexAvailable = true,
     required this.visibility,
     this.windDirection,
     this.windGust,
@@ -96,7 +100,10 @@ class CurrentWeather {
       temperature: map['temperature']?.toDouble() ?? 0.0,
       temperatureApparent: map['temperatureApparent']?.toDouble() ?? 0.0,
       temperatureDewPoint: map['temperatureDewPoint']?.toDouble() ?? 0.0,
-      uvIndex: map['uvIndex'] as int? ?? 0,
+      uvIndex: map['uvIndex'] is int && (map['uvIndex'] as int) >= 0
+          ? map['uvIndex'] as int
+          : 0,
+      uvIndexAvailable: map['uvIndex'] is int && (map['uvIndex'] as int) >= 0,
       visibility: map['visibility']?.toDouble() ?? 0.0,
       windDirection: map['windDirection'] as int?,
       windGust: map['windGust']?.toDouble(),
