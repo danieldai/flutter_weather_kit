@@ -87,7 +87,19 @@ class DailyForecastData {
 
   final DayPartForecast? restOfDayForecast;
 
+  /// Whether the source supplied a valid precipitationChance.
+  final bool precipitationChanceAvailable;
+
+  /// Whether the source supplied a valid temperatureMax.
+  final bool temperatureMaxAvailable;
+
+  /// Whether the source supplied a valid temperatureMin.
+  final bool temperatureMinAvailable;
+
   const DailyForecastData({
+    this.precipitationChanceAvailable = true,
+    this.temperatureMaxAvailable = true,
+    this.temperatureMinAvailable = true,
     required this.conditionCode,
     required this.forecastEnd,
     required this.forecastStart,
@@ -119,6 +131,14 @@ class DailyForecastData {
 
   factory DailyForecastData.fromMap(Map<String, dynamic> map) {
     return DailyForecastData(
+      precipitationChanceAvailable: map['precipitationChance'] is num &&
+          (map['precipitationChance'] as num).isFinite &&
+          (map['precipitationChance'] as num) >= 0 &&
+          (map['precipitationChance'] as num) <= 1,
+      temperatureMaxAvailable: map['temperatureMax'] is num &&
+          (map['temperatureMax'] as num).isFinite,
+      temperatureMinAvailable: map['temperatureMin'] is num &&
+          (map['temperatureMin'] as num).isFinite,
       conditionCode: map['conditionCode'] as String,
       forecastEnd: DateTime.parse(map['forecastEnd']).toLocal(),
       forecastStart: DateTime.parse(map['forecastStart']).toLocal(),
@@ -135,7 +155,12 @@ class DailyForecastData {
           ? DateTime.parse(map['moonset']).toLocal()
           : null,
       precipitationAmount: map['precipitationAmount']?.toDouble() ?? 0.0,
-      precipitationChance: map['precipitationChance']?.toDouble() ?? 0.0,
+      precipitationChance: map['precipitationChance'] is num &&
+              (map['precipitationChance'] as num).isFinite &&
+              (map['precipitationChance'] as num) >= 0 &&
+              (map['precipitationChance'] as num) <= 1
+          ? (map['precipitationChance'] as num).toDouble()
+          : 0.0,
       precipitationType:
           PrecipitationType.values.byName(map['precipitationType']),
       snowfallAmount: map['snowfallAmount']?.toDouble() ?? 0.0,
@@ -169,8 +194,14 @@ class DailyForecastData {
       sunsetNautical: map['sunsetNautical'] != null
           ? DateTime.parse(map['sunsetNautical']).toLocal()
           : null,
-      temperatureMax: map['temperatureMax']?.toDouble() ?? 0.0,
-      temperatureMin: map['temperatureMin']?.toDouble() ?? 0.0,
+      temperatureMax: map['temperatureMax'] is num &&
+              (map['temperatureMax'] as num).isFinite
+          ? (map['temperatureMax'] as num).toDouble()
+          : 0.0,
+      temperatureMin: map['temperatureMin'] is num &&
+              (map['temperatureMin'] as num).isFinite
+          ? (map['temperatureMin'] as num).toDouble()
+          : 0.0,
       daytimeForecast: map['daytimeForecast'] != null
           ? DayPartForecast.fromMap(map['daytimeForecast'])
           : null,

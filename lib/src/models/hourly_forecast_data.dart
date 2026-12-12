@@ -67,7 +67,15 @@ class HourlyForecastData {
   /// (Required) The wind speed, in kilometers per hour.
   final double windSpeed;
 
+  /// Whether the source supplied a valid precipitationChance.
+  final bool precipitationChanceAvailable;
+
+  /// Whether the source supplied a valid temperature.
+  final bool temperatureAvailable;
+
   const HourlyForecastData({
+    this.precipitationChanceAvailable = true,
+    this.temperatureAvailable = true,
     this.cloudCover,
     required this.conditionCode,
     this.daylight,
@@ -94,6 +102,12 @@ class HourlyForecastData {
     final forecastStart =
         DateTime.parse(map['forecastStart'] as String).toLocal();
     return HourlyForecastData(
+      precipitationChanceAvailable: map['precipitationChance'] is num &&
+          (map['precipitationChance'] as num).isFinite &&
+          (map['precipitationChance'] as num) >= 0 &&
+          (map['precipitationChance'] as num) <= 1,
+      temperatureAvailable:
+          map['temperature'] is num && (map['temperature'] as num).isFinite,
       cloudCover: map['cloudCover']?.toDouble(),
       conditionCode: map['conditionCode'] as String,
       daylight: map['daylight'] as bool?,
@@ -101,14 +115,22 @@ class HourlyForecastData {
       forecastStart: forecastStart,
       humidity: map['humidity']?.toDouble() ?? 0.0,
       precipitationIntensity: map['precipitationIntensity']?.toDouble() ?? 0.0,
-      precipitationChance: map['precipitationChance']?.toDouble() ?? 0.0,
+      precipitationChance: map['precipitationChance'] is num &&
+              (map['precipitationChance'] as num).isFinite &&
+              (map['precipitationChance'] as num) >= 0 &&
+              (map['precipitationChance'] as num) <= 1
+          ? (map['precipitationChance'] as num).toDouble()
+          : 0.0,
       precipitationType:
           PrecipitationType.values.byName(map['precipitationType']),
       pressure: map['pressure']?.toDouble() ?? 0.0,
       pressureTrend: map['pressureTrend'] != null
           ? PressureTrend.values.byName(map['pressureTrend'])
           : null,
-      temperature: map['temperature']?.toDouble() ?? 0.0,
+      temperature:
+          map['temperature'] is num && (map['temperature'] as num).isFinite
+              ? (map['temperature'] as num).toDouble()
+              : 0.0,
       temperatureApparent: map['temperatureApparent']?.toDouble() ?? 0.0,
       temperatureDewPoint: map['temperatureDewPoint']?.toDouble() ?? 0.0,
       uvIndex: map['uvIndex'] is int && (map['uvIndex'] as int) >= 0
